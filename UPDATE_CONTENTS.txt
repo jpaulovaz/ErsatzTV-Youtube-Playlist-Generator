@@ -1,29 +1,43 @@
-ErsatzTV YouTube Downloader 4.2.5 - pacote de atualização
-Base: v4.2.4
+ErsatzTV YouTube Downloader 5.0.1 - pacote de atualização
+Base: v5.0.0
 
-Este update corrige a reproducao e navegacao de MP4 em Ferramentas -> Gerenciar legendas:
-- exibe a barra Navegar no video tambem para reproducao direta;
-- usa a duracao informada pelo navegador quando o FFprobe nao a fornece;
-- evita o falso aviso de ausencia de audio quando a analise tecnica falha;
-- tenta o MP4/M4V/WebM original primeiro quando o probe falha e usa streaming compativel automaticamente se o navegador rejeitar o arquivo;
-- permite nova tentativa de FFprobe depois de falhas temporarias, sem prender o resultado de erro para sempre.
+Esta versão corrige a integração do yt-dlp com os desafios JavaScript/EJS atuais do YouTube e torna o gerenciamento de cookies compreensível para usuários leigos.
 
-Arquivos incluidos:
+Principais mudanças:
+- runtime Deno/Node não fica mais preso a um caminho padrão inexistente; quando necessário, o yt-dlp resolve o runtime pelo PATH;
+- com Deno/Bun, ejs:github e ejs:npm funcionam como fallback oficial entre si;
+- falhas Signature solving / n challenge são classificadas como problema EJS e não consomem automaticamente todas as retentativas da fila;
+- Configurações ganha diagnóstico de yt-dlp, runtime JavaScript e EJS;
+- Configurações ganha importação real de cookies.txt, com validação Netscape/Mozilla e armazenamento restrito em config/cookies.txt;
+- o importador detecta bibliotecas com cookie próprio e pode aplicar o novo arquivo a todas;
+- teste de cookies diferencia cookie inválido de falha JavaScript/EJS;
+- documentação esclarece que o yt-dlp apenas lê os cookies e não renova/edita a sessão;
+- novas instalações deixam o caminho do runtime vazio para autodetecção pelo PATH.
+
+Arquivos incluídos:
+.gitignore
 CHANGELOG.md
 README.md
 UPGRADE.md
 package.json
+package-lock.json
+config/config.example.json
+public/app.js
 public/index.html
 public/login.html
-public/js/subtitleManager.js
-src/tools/subtitleWorkspaceService.js
-test/subtitleWorkspace.test.js
-test/ui-v3.test.js
+public/styles.css
+src/config.js
+src/downloadManager.js
+src/server.js
+src/syncService.js
+src/ytDlpUtils.js
+src/ytDlpDiagnostics.js
+src/youtubeCookieService.js
+test/ytDlpUtils.test.js
+test/youtubeCookieService.test.js
 MODIFIED_FILES.txt
 UPDATE_CONTENTS.txt
 
-Aplicacao v4.2.5, Universal v1.3.1, configVersion 12, Scripted Schedules schema 1, download state 5, subtitle-manager state 1, subtitle-workspace state 1, subtitle-translation config/state 1, youtube-manager state 1, youtube-account config/state 1, adoption transaction state 1.
+Aplicação v5.0.1, Universal v1.3.1, configVersion 12, download state 5, subtitle-manager state 1, subtitle-workspace state 1, subtitle-translation config/state 1, youtube-manager state 1, youtube-account config/state 1, adoption transaction state 1.
 
-Nao existe migracao de configuracao ou estado na v4.2.5. Streaming, aceleracao por hardware, Tesseract, Gemini e Bazarr preservam exatamente a configuracao da v4.2.4.
-
-O pacote nao inclui config/config.json, config/auth.json, config/subtitle-translation.json, config/youtube-account.json, data/, tokens, estados operacionais, arquivos de midia ou sidecars.
+Não existe migração de configuração ou estado. O pacote não inclui config/config.json, config/auth.json, config/subtitle-translation.json, config/youtube-account.json, config/cookies.txt, data/, tokens, estados operacionais, mídia ou sidecars.

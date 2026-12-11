@@ -232,11 +232,11 @@ function classifyCookieOutput(output) {
   if (/cookies are no longer valid|cookie.*expired|expired.*cookie|invalid cookie/i.test(output)) {
     return { status: 'invalid-cookie', message: 'O yt-dlp informou que os cookies estao expirados ou invalidos.' };
   }
+  if (/signature solving failed|n challenge solving failed|supported JavaScript runtime|challenge solver script distribution|only images are available/i.test(output)) {
+    return { status: 'javascript-challenge', message: 'O yt-dlp nao conseguiu resolver o desafio JavaScript/EJS do YouTube. O arquivo de cookies pode estar correto.' };
+  }
   if (/sign in to confirm.*not a bot|confirm you.?re not a bot|login required|authentication/i.test(output)) {
     return { status: 'invalid-cookie', message: 'O YouTube recusou a sessao ou exigiu autenticacao.' };
-  }
-  if (/signature solving failed|n challenge solving failed|only images are available/i.test(output)) {
-    return { status: 'javascript-challenge', message: 'O YouTube exigiu um desafio JavaScript que nao foi resolvido.' };
   }
   if (/http error 429|too many requests|rate.?limit/i.test(output)) {
     return { status: 'rate-limited', message: 'O YouTube limitou temporariamente as requisicoes.' };

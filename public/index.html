@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>ErsatzTV YouTube Downloader</title>
-  <link rel="icon" href="/brand-mark.svg?v=4.2.5" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=4.2.5&amp;rev=scripted-schedules-2">
-  <link rel="stylesheet" href="/scripted-schedules.css?v=4.2.5">
+  <link rel="icon" href="/brand-mark.svg?v=5.0.1" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css?v=5.0.1&amp;rev=scripted-schedules-2">
+  <link rel="stylesheet" href="/scripted-schedules.css?v=5.0.1">
 </head>
 <body class="app-page">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><img src="/brand-mark.svg?v=4.2.5" alt=""></span>
+        <span class="brand-mark" aria-hidden="true"><img src="/brand-mark.svg?v=5.0.1" alt=""></span>
         <div class="brand-copy">
           <div class="title-line">
             <h1>ErsatzTV YouTube Downloader</h1>
-            <span id="versionBadge" class="version-badge">v4.2.5</span>
+            <span id="versionBadge" class="version-badge">v5.0.1</span>
           </div>
         </div>
       </div>
@@ -150,6 +150,11 @@
         <button type="button" class="nav-button" data-view="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM19 12l2-1-2-3.5-2.2.5-1.3-.8L15 5h-6l-.5 2.2-1.3.8L5 7.5 3 11l2 1v1l-2 1 2 3.5 2.2-.5 1.3.8L9 20h6l.5-2.2 1.3-.8 2.2.5 2-3.5-2-1v-1Z"/></svg>
           <span>Configurações</span>
+        </button>
+        <button type="button" class="nav-button" data-view="activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 4 10 2-5h5M5 20h14M5 4h14"/></svg>
+          <span>Atividade</span>
+          <span id="navActivityBadge" class="nav-count hidden">0</span>
         </button>
         <button type="button" class="nav-button" data-view="logs">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
@@ -664,49 +669,57 @@
 
       <section id="view-subtitle-tools" class="view-panel" data-view-panel="subtitle-tools">
         <div class="page-header page-header-rich">
-          <div><span class="page-kicker">Ferramentas</span><h2>Gerenciar legendas</h2><p class="page-subtitle">Escolha uma pasta, abra um vídeo e revise as legendas enquanto assiste.</p></div>
-          <button id="subtitleWorkspaceScan" type="button" class="primary">Atualizar varredura</button>
+          <div><span class="page-kicker">Ferramentas</span><h2>Estúdio de legendas</h2><p class="page-subtitle">Assista, extraia, traduza e ajuste legendas sem sair do vídeo.</p></div>
+          <div class="header-actions"><span class="context-help" tabindex="0" data-tooltip="Escolha uma pasta, selecione um vídeo e use somente as ferramentas de que precisar. Detalhes técnicos ficam escondidos até você solicitá-los.">?</span><button id="subtitleWorkspaceScan" type="button" class="primary">Atualizar acervo</button></div>
         </div>
 
-        <section class="card subtitle-workspace-intro">
-          <div class="section-heading"><div><span class="eyebrow">Pasta de trabalho</span><h3>Onde estão os filmes ou séries?</h3></div><span class="context-help" tabindex="0" data-tooltip="A ferramenta trabalha diretamente na pasta escolhida. Ela pode incluir subpastas, não segue links simbólicos e preserva versões anteriores antes de alterações importantes. Formatos que não podem ser editados continuam protegidos.">?</span></div>
-          <div class="subtitle-workspace-source-row">
-            <label>Pasta cadastrada<select id="subtitleWorkspaceSelect"><option value="">Nenhuma pasta cadastrada</option></select></label>
+        <section class="subtitle-studio-source">
+          <div class="subtitle-studio-source-main">
+            <label>Pasta de trabalho<select id="subtitleWorkspaceSelect"><option value="">Nenhuma pasta cadastrada</option></select></label>
             <span id="subtitleWorkspaceLastScan" class="muted">Cadastre uma pasta para começar.</span>
           </div>
-          <details class="ytm-tool-settings">
-            <summary>Gerenciar pastas de trabalho</summary>
-            <div class="ytm-tool-settings-body">
-              <div class="ytm-source-form">
-                <label>Nome<input id="subtitleWorkspaceName" type="text" placeholder="Filmes e séries"></label>
-                <label class="wide">Pasta raiz<input id="subtitleWorkspacePath" type="text" placeholder="/mnt/media/Movies"></label>
-                <label class="check-row"><input id="subtitleWorkspaceRecursive" type="checkbox" checked><span>Incluir subpastas</span></label>
-                <button id="subtitleWorkspaceAdd" type="button">Cadastrar pasta</button>
-                <button id="subtitleWorkspaceRemove" type="button" class="danger">Remover cadastro</button>
-              </div>
+          <details class="subtitle-studio-source-settings">
+            <summary>Gerenciar pastas</summary>
+            <div class="subtitle-studio-source-settings-body">
+              <label>Nome<input id="subtitleWorkspaceName" type="text" placeholder="Filmes e séries"></label>
+              <label class="wide">Pasta raiz<input id="subtitleWorkspacePath" type="text" placeholder="/mnt/media/Movies"></label>
+              <label class="check-row"><input id="subtitleWorkspaceRecursive" type="checkbox" checked><span>Incluir subpastas</span></label>
+              <div class="inline-actions"><button id="subtitleWorkspaceAdd" type="button" class="primary">Cadastrar pasta</button><button id="subtitleWorkspaceRemove" type="button" class="danger">Remover cadastro</button></div>
             </div>
           </details>
           <div id="subtitleWorkspaceScanStatus" class="settings-hint hidden" aria-live="polite"></div>
         </section>
 
-        <section id="subtitleWorkspaceMetrics" class="settings-overview-grid subtitle-workspace-metrics" aria-label="Resumo do acervo"></section>
+        <section id="subtitleWorkspaceMetrics" class="subtitle-studio-metrics" aria-label="Resumo do acervo"></section>
 
-        <section class="card">
-          <div class="section-heading"><div><span class="eyebrow">Vídeos</span><h3>Escolha o que deseja revisar</h3></div><span class="context-help" tabindex="0" data-tooltip="O filtro Não revisados funciona como uma fila de trabalho. Depois de conferir um vídeo, use Revisado e próximo para seguir para o próximo item.">?</span></div>
-          <div class="subtitle-workspace-filterbar">
-            <label>Exibir<select id="subtitleWorkspaceFilter"><option value="unreviewed">Não revisados</option><option value="all">Todos</option><option value="editable">Com legenda editável</option><option value="without-subtitles">Sem legenda separada</option><option value="multiple">Com várias legendas</option><option value="readonly">Somente leitura</option><option value="reviewed">Revisados</option><option value="bazarr-linked">Encontrado no Bazarr</option><option value="bazarr-unlinked">Não encontrado no Bazarr</option></select></label>
-            <label>Idioma<select id="subtitleWorkspaceLanguage"><option value="all">Todos os idiomas</option></select></label>
-            <label class="wide">Pesquisar<input id="subtitleWorkspaceQuery" type="search" placeholder="Nome do vídeo, arquivo ou pasta"></label>
-          </div>
-          <div id="subtitleWorkspaceResultMeta" class="muted"></div>
-          <div id="subtitleWorkspaceList" class="subtitle-workspace-list"></div>
-          <div id="subtitleWorkspaceInlineEditor" class="subtitle-workspace-inline-editor hidden">
-            <section id="subtitleWorkspaceNavigator" class="card subtitle-workspace-navigator hidden"></section>
-            <section id="subtitleWorkspaceManagerPanel" class="card subtitle-manager-panel hidden"></section>
-            <section id="subtitleWorkspaceBazarr" class="card subtitle-workspace-bazarr hidden"></section>
-          </div>
-          <button id="subtitleWorkspaceMore" type="button" class="small hidden">Carregar mais</button>
-        </section>
+        <div class="subtitle-studio-layout">
+          <aside class="subtitle-studio-library panel">
+            <div class="subtitle-studio-library-head">
+              <div><span class="eyebrow">Acervo</span><h3>Vídeos</h3></div>
+              <span id="subtitleWorkspaceResultMeta" class="count-soft"></span>
+            </div>
+            <label class="subtitle-studio-search"><span aria-hidden="true">⌕</span><input id="subtitleWorkspaceQuery" type="search" placeholder="Buscar vídeo ou pasta..."></label>
+            <div class="subtitle-studio-filters">
+              <label>Exibir<select id="subtitleWorkspaceFilter"><option value="unreviewed">Não revisados</option><option value="all">Todos</option><option value="editable">Com legenda editável</option><option value="without-subtitles">Sem legenda separada</option><option value="multiple">Com várias legendas</option><option value="readonly">Somente leitura</option><option value="reviewed">Revisados</option><option value="bazarr-linked">Encontrado no Bazarr</option><option value="bazarr-unlinked">Não encontrado no Bazarr</option></select></label>
+              <label>Idioma<select id="subtitleWorkspaceLanguage"><option value="all">Todos os idiomas</option></select></label>
+            </div>
+            <div id="subtitleWorkspaceList" class="subtitle-workspace-list subtitle-studio-list"></div>
+            <button id="subtitleWorkspaceMore" type="button" class="small hidden">Carregar mais</button>
+          </aside>
+
+          <section class="subtitle-studio-workspace panel">
+            <div id="subtitleStudioEmpty" class="subtitle-studio-empty">
+              <span class="subtitle-studio-empty-icon" aria-hidden="true">CC</span>
+              <strong>Escolha um vídeo</strong>
+              <span>O player e as legendas aparecem aqui. O arquivo original não é alterado sem uma ação explícita.</span>
+            </div>
+            <div id="subtitleWorkspaceInlineEditor" class="subtitle-workspace-inline-editor hidden">
+              <section id="subtitleWorkspaceNavigator" class="subtitle-workspace-navigator hidden"></section>
+              <section id="subtitleWorkspaceManagerPanel" class="subtitle-manager-panel hidden"></section>
+              <section id="subtitleWorkspaceBazarr" class="subtitle-workspace-bazarr hidden"></section>
+            </div>
+          </section>
+        </div>
       </section>
 
       <section id="view-settings" class="view-panel" data-view-panel="settings">
@@ -747,7 +760,21 @@
                 <label>Caminho do ffmpeg<input name="paths.ffmpegPath" type="text" placeholder="/usr/bin/ffmpeg"></label>
                 <label>Caminho do ffprobe<input name="paths.ffprobePath" type="text" placeholder="/usr/bin/ffprobe"></label>
                 <label>Caminho do Tesseract OCR<input name="paths.tesseractPath" type="text" placeholder="/usr/bin/tesseract"></label>
-                <label class="wide">cookies.txt global, opcional<input name="paths.cookiesPath" type="text" placeholder="Vazio desativa cookies globais"></label>
+              </div>
+              <div class="youtube-cookie-manager">
+                <div class="youtube-cookie-copy">
+                  <div class="settings-inline-title">
+                    <strong>Acesso ao YouTube com cookies</strong>
+                    <span class="ytm-help" tabindex="0" aria-label="Ajuda sobre cookies do YouTube" data-tooltip="Exporte um cookies.txt do navegador e importe aqui. O aplicativo salva o arquivo com permissões restritas e o yt-dlp apenas lê esses cookies; ele não renova nem edita sua sessão.">?</span>
+                  </div>
+                  <small id="youtubeCookiesStatus">Nenhum cookies.txt importado.</small>
+                </div>
+                <div class="button-row">
+                  <input id="youtubeCookiesFile" class="hidden" type="file" accept=".txt,text/plain">
+                  <button id="importYoutubeCookiesBtn" class="small primary" type="button">Importar cookies.txt</button>
+                  <button id="testYoutubeCookiesBtn" class="small" type="button">Testar</button>
+                  <button id="removeYoutubeCookiesBtn" class="small danger" type="button">Remover</button>
+                </div>
               </div>
             </div>
           </details>
@@ -947,20 +974,45 @@
                     <option value="custom">Personalizado</option>
                   </select>
                 </label>
-                <label>Caminho do runtime<input name="downloads.jsRuntimePath" type="text" placeholder="/usr/local/bin/deno"></label>
+                <label>Caminho do runtime<input name="downloads.jsRuntimePath" type="text" placeholder="Vazio = procurar automaticamente no PATH"><small>Informe um caminho apenas se Deno/Node não estiver no PATH do serviço.</small></label>
                 <label>Nome do runtime personalizado<input name="downloads.jsRuntimeCustomName" type="text" placeholder="bun"></label>
                 <label>Componentes EJS
                   <select name="downloads.ejsComponents">
                     <option value="none">Nenhum</option>
-                    <option value="ejs:github">ejs:github</option>
-                    <option value="ejs:npm">ejs:npm</option>
+                    <option value="ejs:github">GitHub + fallback NPM</option>
+                    <option value="ejs:npm">NPM + fallback GitHub</option>
                   </select>
                 </label>
+                <label class="wide">Caminho manual do cookies.txt
+                  <input name="paths.cookiesPath" type="text" placeholder="Normalmente deixe o importador acima gerenciar este caminho">
+                  <small>Avançado: use apenas para apontar para um arquivo já existente no servidor.</small>
+                </label>
+                <div class="wide settings-diagnostic-row">
+                  <button id="testYtDlpEnvironmentBtn" class="small" type="button">Verificar ambiente yt-dlp</button>
+                  <small id="ytDlpEnvironmentStatus">Confere yt-dlp, runtime JavaScript e componentes EJS.</small>
+                </div>
               </div>
             </div>
           </details>
 
         </form>
+      </section>
+
+      <section id="view-activity" class="view-panel" data-view-panel="activity">
+        <div class="page-header page-header-rich">
+          <div><span class="page-kicker">Sistema</span><h2>Atividade</h2><p class="page-subtitle">Acompanhe processos em andamento e consulte o que terminou sem precisar abrir os logs.</p></div>
+          <div class="header-actions"><button id="activityRefreshBtn" type="button">Atualizar</button><button id="activityClearFinishedBtn" type="button">Ocultar finalizadas</button></div>
+        </div>
+        <section class="activity-summary-grid" aria-label="Resumo de atividades">
+          <div><span>Em andamento</span><strong id="activityRunningCount">0</strong></div>
+          <div><span>Aguardando</span><strong id="activityQueuedCount">0</strong></div>
+          <div><span>Concluídas</span><strong id="activityCompletedCount">0</strong></div>
+          <div><span>Precisam de atenção</span><strong id="activityFailedCount">0</strong></div>
+        </section>
+        <section class="panel activity-history-panel">
+          <div class="section-heading"><div><span class="eyebrow">Histórico</span><h3>Processos recentes</h3></div><span class="context-help" tabindex="0" data-tooltip="Processos demorados aparecem aqui e no rodapé. Ocultar finalizadas limpa somente esta visualização do navegador; não apaga arquivos nem registros operacionais.">?</span></div>
+          <div id="activityList" class="activity-list"><div class="empty-state"><strong>Nenhuma atividade recente</strong><span>Quando o aplicativo iniciar uma tarefa, ela aparecerá aqui.</span></div></div>
+        </section>
       </section>
 
       <section id="view-logs" class="view-panel" data-view-panel="logs">
@@ -975,6 +1027,18 @@
       </section>
     </main>
   </div>
+
+  <aside id="activityDock" class="activity-dock hidden" aria-live="polite" aria-label="Atividade atual">
+    <span id="activityDockIcon" class="activity-dock-icon" aria-hidden="true">◌</span>
+    <div class="activity-dock-main">
+      <div class="activity-dock-title"><strong id="activityDockTitle">Atividade</strong><span id="activityDockStatus" class="badge info">Em andamento</span></div>
+      <small id="activityDockDetail">Aguardando atualização...</small>
+      <div id="activityDockProgress" class="activity-progress hidden"><span></span></div>
+    </div>
+    <strong id="activityDockPercent" class="activity-dock-percent"></strong>
+    <button id="activityDockOpen" type="button" class="primary small">Ver atividade</button>
+    <button id="activityDockDismiss" type="button" class="icon-button activity-dock-close" aria-label="Fechar">×</button>
+  </aside>
 
   <dialog id="clearQueueDialog" class="modal-dialog">
     <form method="dialog" class="modal-card">
@@ -1020,15 +1084,15 @@
   </dialog>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/js/destinationForm.js?v=4.2.5"></script>
-  <script src="/js/channelsView.js?v=4.2.5&amp;rev=ersatztv-catalog-1"></script>
-  <script src="/js/scriptedScheduleEditorUtils.js?v=4.2.5"></script>
-  <script src="/js/scriptedSchedulesView.js?v=4.2.5"></script>
-  <script src="/js/helpView.js?v=4.2.5"></script>
-  <script src="/js/subtitleManager.js?v=4.2.5"></script>
-  <script src="/js/subtitleTranslation.js?v=4.2.5"></script>
-  <script src="/js/youtubeManager.js?v=4.2.5"></script>
-  <script src="/js/subtitleWorkspace.js?v=4.2.5"></script>
-  <script src="/app.js?v=4.2.5"></script>
+  <script src="/js/destinationForm.js?v=5.0.1"></script>
+  <script src="/js/channelsView.js?v=5.0.1&amp;rev=ersatztv-catalog-1"></script>
+  <script src="/js/scriptedScheduleEditorUtils.js?v=5.0.1"></script>
+  <script src="/js/scriptedSchedulesView.js?v=5.0.1"></script>
+  <script src="/js/helpView.js?v=5.0.1"></script>
+  <script src="/js/subtitleManager.js?v=5.0.1"></script>
+  <script src="/js/subtitleTranslation.js?v=5.0.1"></script>
+  <script src="/js/youtubeManager.js?v=5.0.1"></script>
+  <script src="/js/subtitleWorkspace.js?v=5.0.1"></script>
+  <script src="/app.js?v=5.0.1"></script>
 </body>
 </html>

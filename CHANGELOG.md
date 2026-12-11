@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.0.1
+
+- Corrige falhas atuais do YouTube com `Signature solving failed` / `n challenge solving failed`: o runtime Deno/Node deixa de ficar preso a um caminho padrão inexistente e pode ser resolvido pelo `PATH` do processo.
+- Quando Deno/Bun é usado, os dois canais oficiais de componentes EJS (`ejs:github` e `ejs:npm`) podem funcionar como fallback entre si, reduzindo falhas por indisponibilidade de uma única origem.
+- Erros estruturais de EJS deixam de consumir automaticamente todas as retentativas de download; o item falha de forma explícita com diagnóstico do ambiente para permitir correção e retry manual.
+- Adiciona **Configurações → Verificar ambiente yt-dlp**, mostrando versão do yt-dlp, runtime JavaScript encontrado e componentes EJS habilitados.
+- Reestrutura cookies do YouTube para pessoas leigas: **Importar cookies.txt** recebe o arquivo exportado do navegador, valida o formato Netscape/Mozilla, salva em `config/cookies.txt` com permissão restrita e configura o caminho global automaticamente.
+- Ao importar cookies, a interface detecta bibliotecas com caminho próprio e oferece aplicar o novo arquivo a todas, evitando que um override antigo continue sendo usado sem percepção do usuário.
+- Adiciona teste ativo do cookie global e separa corretamente falha de autenticação de falha JavaScript/EJS. O texto da interface deixa explícito que o yt-dlp **lê** o arquivo, mas não renova nem edita a sessão.
+- Novas instalações deixam `downloads.jsRuntimePath` vazio por padrão; instalações existentes com `/usr/local/bin/deno` continuam compatíveis e ganham fallback automático para `PATH` se o caminho não existir.
+- Nenhuma migração de estado e nenhuma mudança de `configVersion`: aplicação **v5.0.1**, Universal Scripted Schedules **v1.3.1**, `configVersion` **12**.
+
+## 5.0.0
+
+- Redesenha a interface inteira com a identidade visual adotada no projeto de referência: tema escuro, paleta arco-íris nas ações principais, topbar e seleção ativa, densidade maior, cards mais discretos, estados vazios desenhados e tipografia/hierarquia mais consistentes.
+- Mantém linguagem orientada a pessoas leigas: explicações longas deixam a interface principal e passam para ajuda contextual `?` ou detalhes sob demanda; informações técnicas continuam disponíveis para diagnóstico.
+- Adiciona **Sistema → Atividade** e um dock global flutuante no rodapé. Downloads, descoberta, tradução, playlists do YouTube e tarefas do Estúdio de legendas passam a compartilhar uma visão de atividade consistente.
+- O dock global mostra percentual apenas quando existe progresso real; tarefas sem medida confiável usam animação indeterminada. Conclusões aparecem brevemente e falhas permanecem visíveis até serem consultadas/dispensadas.
+- Transforma **Ferramentas → Gerenciar legendas** em **Estúdio de legendas**, com acervo em coluna lateral e área fixa de vídeo/legendas, evitando mover o player pela página.
+- Simplifica a apresentação das faixas de legenda e a integração Bazarr: idioma e ação aparecem primeiro; codec, stream e detalhes técnicos deixam de competir com a tarefa principal.
+- Converte a extração de legenda embutida para job assíncrono. O FFmpeg usa `-progress pipe:1`, permitindo percentual real quando a duração é conhecida, sem manter a requisição do navegador bloqueada durante toda a extração.
+- Preserva os motores de reprodução direta/streaming compatível, aceleração de hardware, Gemini, OCR, remux, waveform/espectrograma, edição de trechos e sincronização avançada.
+- Amplia a Ajuda com a nova área Atividade e atualiza a orientação do Estúdio de legendas.
+- Nenhuma migração de configuração ou estado: aplicação **v5.0.0**, Universal Scripted Schedules **v1.3.1**, `configVersion` **12** e schemas operacionais permanecem inalterados.
+
 ## 4.2.5
 
 - Corrige o caso em que um MP4 reproduzia áudio normalmente no navegador, mas o Gerenciador de Legendas mostrava **Nenhuma faixa de áudio foi detectada** porque a análise técnica por FFprobe havia falhado ou expirado. Nessa situação a interface passa a informar **Áudio automático** em vez de concluir incorretamente que o arquivo não possui áudio.

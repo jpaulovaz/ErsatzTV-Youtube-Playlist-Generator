@@ -1,49 +1,68 @@
-# Atualização para 4.2.5
+# Atualização para 5.0.1
 
-A versão 4.2.5 parte da **v4.2.4** e corrige a reprodução/navegação de MP4 em **Ferramentas → Gerenciar legendas**. Não há mudança de configuração, banco/estado ou formato de arquivos.
+A versão **5.0.1** atualiza diretamente a **v5.0.0** e corrige a integração atual com o YouTube/yt-dlp, principalmente desafios JavaScript/EJS e o gerenciamento de `cookies.txt`.
 
 ## Versionamento
 
-- aplicação: **v4.2.5**;
+- aplicação: **v5.0.1**;
 - Universal Scripted Schedules: **v1.3.1**;
 - `configVersion`: **12**;
 - Download state: **5**;
 - Subtitle Manager state: **1**;
 - Subtitle Workspace state: **1**;
-- Subtitle Translation config/state: **1**;
-- YouTube Manager state: **1**;
-- YouTube Account config/state: **1**;
-- Adoption transaction state: **1**.
+- demais schemas operacionais permanecem inalterados.
+
+Não existe migração de configuração ou de estado.
 
 ## O que muda
 
-### MP4 com áudio, mas sem faixa listada
+### yt-dlp / EJS
 
-Se o FFprobe não conseguir analisar o arquivo dentro do tempo disponível, o navegador ainda pode tocar o MP4 normalmente. A v4.2.5 deixa de interpretar essa situação como ausência de áudio. A interface mostra **Áudio automático** e mantém a reprodução usando a faixa padrão do próprio arquivo.
+A v5.0.0 podia forçar `deno:/usr/local/bin/deno`. Se Deno estivesse instalado em outro local, o yt-dlp recebia um runtime inválido mesmo que `deno` estivesse disponível no `PATH`. A v5.0.1 usa o caminho explícito somente quando ele realmente existe; caso contrário, deixa o yt-dlp localizar o runtime pelo `PATH`.
 
-Falhas de análise também deixam de ficar memorizadas indefinidamente: o aplicativo volta a tentar a leitura técnica depois de um intervalo curto.
+Com Deno/Bun, `ejs:github` e `ejs:npm` são permitidos como fallback entre si. Falhas `Signature solving failed` / `n challenge solving failed` também são reconhecidas como problema do ambiente EJS e deixam de consumir automaticamente todas as retentativas da fila.
 
-### Barra para avançar e voltar
+Em **Configurações → yt-dlp avançado**, use **Verificar ambiente yt-dlp** depois de atualizar.
 
-A barra **Navegar no vídeo** agora aparece também em MP4 reproduzido diretamente. Quando a duração não veio do FFprobe, ela é preenchida assim que o navegador lê os metadados do vídeo.
+### cookies.txt
 
-- reprodução direta: o seek usa o próprio arquivo/HTTP Range;
-- streaming compatível: o stream é reiniciado próximo do ponto escolhido, como já acontecia nos MKV.
+O fluxo recomendado agora é **Configurações → Acesso ao YouTube com cookies → Importar cookies.txt**. O arquivo é validado, salvo como `config/cookies.txt` com permissão restrita e passa a ser usado como cookie global.
 
-### Fallback automático
+O yt-dlp não atualiza nem renova esse arquivo. Quando a sessão expirar ou o YouTube rotacionar os cookies, exporte uma nova sessão do navegador e importe o novo arquivo.
 
-Quando a análise técnica falha em MP4/M4V/WebM, o aplicativo tenta primeiro tocar o arquivo original. Se o navegador não conseguir, o Gerenciador de Legendas muda automaticamente para o streaming compatível.
+Se alguma biblioteca possuir `cookiesPath` próprio, o importador oferece usar o novo arquivo em todas as bibliotecas para evitar que um caminho antigo continue sobrescrevendo o global.
 
-## Precisa configurar algo?
+## Verificação recomendada no servidor
 
-**Não.** A v4.2.5 não adiciona configuração. Streaming em tempo real, aceleração por hardware, Tesseract, Gemini e Bazarr permanecem exatamente como estavam na v4.2.4.
-
-## Atualização
-
-Pare o serviço e faça o backup normal da instalação. Depois extraia o update por cima da **v4.2.4**:
+Antes ou depois do restart:
 
 ```bash
-unzip -o /caminho/ErsatzTV-YouTube-Downloader-v4.2.4-to-v4.2.5-update.zip -d /caminho/da/aplicacao
+/usr/local/bin/yt-dlp --version
+deno --version
 ```
 
-Inicie novamente o serviço. Recomenda-se recarregar a página para garantir o JavaScript v4.2.5.
+Se `/usr/local/bin/yt-dlp` for uma instalação atualizável pelo próprio executável:
+
+```bash
+sudo /usr/local/bin/yt-dlp -U
+```
+
+Depois, na interface, use **Verificar ambiente yt-dlp**.
+
+## Atualização com PM2
+
+```bash
+cd /caminho/do/aplicativo
+pm2 stop NOME_DO_PROCESSO
+unzip -o ErsatzTV-YouTube-Downloader-v5.0.0-to-v5.0.1-update.zip -d .
+npm install
+npm run verify
+pm2 restart NOME_DO_PROCESSO
+pm2 logs NOME_DO_PROCESSO
+```
+
+Recarregue a página com `Ctrl+F5` para carregar os assets da v5.0.1.
+
+## Cookies do YouTube
+
+Para uma sessão dedicada, siga a orientação atual do yt-dlp: abra uma janela privada/anônima, entre no YouTube, na mesma aba acesse `https://www.youtube.com/robots.txt`, exporte os cookies de `youtube.com` em formato Netscape/Mozilla e feche a janela privada sem voltar a usar essa sessão no navegador.

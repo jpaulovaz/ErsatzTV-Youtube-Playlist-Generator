@@ -49,7 +49,7 @@ const DEFAULT_CONFIG = {
     concurrentDownloads: 1,
     userAgent: DEFAULT_USER_AGENT,
     jsRuntimeMode: 'deno',
-    jsRuntimePath: '/usr/local/bin/deno',
+    jsRuntimePath: '',
     jsRuntimeCustomName: 'deno',
     ejsComponents: 'ejs:github',
     writeThumbnails: true,
@@ -155,9 +155,7 @@ function normalizeEjsComponents(value, runtimeMode) {
   return EJS_COMPONENT_OPTIONS.has(components) ? components : DEFAULT_CONFIG.downloads.ejsComponents;
 }
 
-function defaultJsRuntimePath(mode) {
-  if (mode === 'deno') return '/usr/local/bin/deno';
-  if (mode === 'node') return '/usr/bin/node';
+function defaultJsRuntimePath() {
   return '';
 }
 

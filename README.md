@@ -1,10 +1,12 @@
-# ErsatzTV YouTube Downloader 4.2.5
+# ErsatzTV YouTube Downloader 5.0.1
 
 Aplicativo Node.js para descobrir conteúdo do YouTube, manter uma fila persistente de downloads locais e entregar mídia pronta ao ErsatzTV.
 
-A linha v4 aplica ao **aplicativo inteiro** uma arquitetura orientada por tarefas. A v4.1.x criou o grupo **Ferramentas** e transformou o editor de legendas em um workspace reutilizável para filmes e séries de qualquer pasta autorizada. A v4.2.0 ampliou esse workspace para uma oficina completa de extração, tradução, OCR, remux e sincronização; a v4.2.1 acrescentou reprodução em tempo real e aceleração de hardware; a v4.2.2 simplificou a tela; a v4.2.3 adotou avisos flutuantes de andamento. A **v4.2.5** corrige a navegação de MP4 no Gerenciador de Legendas: a barra de avanço/retorno agora também existe em reprodução direta, o navegador pode fornecer a duração quando o FFprobe não consegue, e falhas de análise de áudio deixam de aparecer como um falso aviso de que o arquivo não possui som.
+A **v5.0.1** mantém a experiência visual da v5 e corrige a integração com o yt-dlp atual, incluindo runtime JavaScript/EJS e o fluxo de cookies do YouTube. O sistema usa uma identidade escura com a paleta em arco-íris nas ações principais, hierarquia mais compacta, ajuda contextual `?`, detalhes técnicos sob demanda e estados vazios/descritivos. Processos demorados passam a aparecer em uma **Atividade global persistente**, visível no rodapé e em **Sistema → Atividade**, com percentual somente quando o backend realmente consegue medi-lo.
 
-## Experiência v4
+O antigo Gerenciador de Legendas passa a ser um **Estúdio de legendas** de duas colunas: acervo à esquerda e vídeo/legendas à direita. O player permanece estável enquanto o usuário percorre o acervo; extração embutida agora é executada como job assíncrono com progresso real do FFmpeg, e a integração Bazarr foi simplificada para busca/seleção orientada a pessoas leigas. Os motores existentes de streaming, aceleração por hardware, Gemini, OCR, remux, waveform, espectrograma e sincronização continuam preservados.
+
+## Experiência v5
 
 A navegação principal foi organizada por intenção:
 
@@ -12,9 +14,9 @@ A navegação principal foi organizada por intenção:
 - **Organização** — Bibliotecas e Canais;
 - **Programação** — Scripted Schedules;
 - **Ferramentas** — Recuperar acervo e Gerenciar legendas;
-- **Sistema** — Configurações, Logs e Ajuda.
+- **Sistema** — Configurações, Atividade, Logs e Ajuda.
 
-A **Visão geral** funciona como painel de decisão, com ações rápidas e um cartão de atenção que prioriza pouco espaço, falhas, fila pausada e operação em andamento. Downloads destaca fila/erros primeiro; Bibliotecas e Canais mostram saúde antes de configuração; Configurações tem busca e níveis Essencial/Integrações/Automação/Avançado; e a Ajuda cobre o aplicativo inteiro sem remover a referência detalhada de Scripted Schedules.
+A **Visão geral** funciona como painel de decisão. A v5 acrescenta um **rodapé de Atividade** que acompanha tarefas demoradas em qualquer tela, além do histórico em Sistema → Atividade. Downloads destaca fila/erros primeiro; Bibliotecas e Canais mostram saúde antes de configuração; Configurações usa cartões recolhíveis; e a Ajuda cobre o aplicativo inteiro sem remover a referência detalhada de Scripted Schedules.
 
 ## Arquitetura
 
@@ -50,7 +52,7 @@ Biblioteca local do ErsatzTV
 - NFOs novos incluem `year` + `premiered` em Movies e `aired` em episódios de Clipes musicais.
 - Thumbnail do vídeo como artwork de episódio (`-thumb.jpg`) e `poster.jpg` no nível do artista/Show.
 - Legendas SRT externas opcionais por biblioteca, com suporte a legendas manuais e automáticas do YouTube.
-- **Gerenciador de legendas em Ferramentas**: workspaces recursivos de filmes/séries externos, player com seleção de áudio e reprodução compatível para MKV, ajuste rápido, edição de texto/horários, forma de onda e mapa de frequências opcionais, ajustes avançados, versões anteriores, extração de legendas embutidas, criação de cópias editáveis, tradução Gemini, reconhecimento de legendas em imagem, criação segura de cópias de vídeo e integração opcional com Bazarr. A interface prioriza linguagem simples e exibe detalhes técnicos somente quando solicitados pelo `?`.
+- **Estúdio de legendas em Ferramentas**: workspaces recursivos de filmes/séries externos, player com seleção de áudio e reprodução compatível para MKV, ajuste rápido, edição de texto/horários, forma de onda e mapa de frequências opcionais, ajustes avançados, versões anteriores, extração de legendas embutidas, criação de cópias editáveis, tradução Gemini, reconhecimento de legendas em imagem, criação segura de cópias de vídeo e integração opcional com Bazarr. A interface usa duas colunas (acervo + área de trabalho), prioriza linguagem simples e exibe detalhes técnicos somente quando solicitados pelo `?`. Extração, tradução, OCR, remux e outras tarefas demoradas são acompanhadas pela Atividade global.
 - **Gerenciador manual de legendas** no Gerenciar conteúdo: player, preview de SRT local/YouTube/LRCLIB, busca manual, offset e histórico de até cinco versões por idioma. O filtro/listagem atual é reconciliado automaticamente após aplicar, restaurar ou excluir uma legenda, inclusive removendo imediatamente um item de **Sem legendas** após aplicação bem-sucedida. Em **Com legendas**, a origem YouTube pode ser refinada por **Enviada pelo canal** ou **Automática**, usando a proveniência persistida de cada faixa.
 - **Tradução em massa de legendas com Gemini**: pré-análise por biblioteca/playlist, fonte local preservada, saída traduzida, bilíngue ou ambas no mesmo job, fila persistente com pausa/retomada/cancelamento e origem Gemini rastreável. A Visão geral acompanha o progresso global da fila.
 - **Gerenciador do YouTube** independente: pesquisa pública, conexão OAuth da conta, playlists próprias, criação/inserção com fila persistente, catálogo de acervo local, recuperação de Video ID, matching assistido e adoção sem redownload por Hardlink/Copy/Move com preflight e rollback.
@@ -84,7 +86,7 @@ Biblioteca local do ErsatzTV
 - Acesso de gravação à pasta definida em `paths.baseDir`.
 - ErsatzTV acessível pela rede para scan automático e ações manuais da API.
 - API Key do ErsatzTV quando a versão instalada exigir autenticação em `/api` (`X-Etv-Api-Key`).
-- Opcional: Deno para os desafios JavaScript atuais do YouTube.
+- **Deno recomendado** para os desafios JavaScript atuais do YouTube. A aplicação deixa o yt-dlp localizar o runtime pelo `PATH` por padrão e aceita caminho explícito somente quando necessário.
 - Para usar **Scripted Schedules**: Python 3 recomendado no host do aplicativo para validar o arquivo gerado; o processo do ErsatzTV precisa conseguir executar o script e gravar seu arquivo de estado.
 - Opcional: uma YouTube Data API Key. Ela também alimenta a pesquisa pública do **Gerenciador do YouTube**.
 - Para gerenciar playlists da própria conta: credenciais OAuth 2.0 do Google para aplicação Web, com `https://yt.johnflix.com.br/api/youtube-manager/oauth/callback` cadastrado como URI de redirecionamento autorizada.
@@ -101,7 +103,7 @@ node --version
 /usr/local/bin/yt-dlp --version
 /usr/bin/ffmpeg -version | head -n 1
 /usr/bin/ffprobe -version | head -n 1
-/usr/local/bin/deno --version
+deno --version
 ```
 
 ## Instalação nova
@@ -140,7 +142,7 @@ O projeto não usa dependências npm externas nesta versão; `npm install` não 
 
 Use o pacote `update`, extraindo-o por cima da instalação atual. Esse pacote não contém `config/config.json`, `config/auth.json` nem o conteúdo de `data/`, portanto preserva configuração, autenticação e estado operacional.
 
-A **v4.2.5** atualiza diretamente uma instalação **v4.2.4**. Não há migração de configuração nem de estado: `configVersion` permanece em **12**. A atualização corrige a navegação em MP4 no Gerenciador de Legendas, mantém a barra de avanço/retorno disponível também em reprodução direta e evita o falso aviso de ausência de áudio quando a análise técnica do arquivo não termina. Consulte [UPGRADE.md](UPGRADE.md).
+A **v5.0.1** atualiza diretamente uma instalação **v5.0.0**. `configVersion` permanece em **12**. Esta manutenção corrige a integração atual do yt-dlp/EJS e adiciona importação segura de `cookies.txt` pela interface. Consulte [UPGRADE.md](UPGRADE.md).
 
 ## Reprodução compatível em tempo real
 
@@ -705,18 +707,21 @@ Depois de mudar `config/auth.json`, reinicie o processo.
 
 ## Cookies
 
-Cookies são opcionais. Deixe ambos os campos vazios para executar sem `--cookies`:
+Cookies são opcionais e o `yt-dlp` **não renova nem edita** esse arquivo: ele apenas lê a sessão exportada do navegador. Na v5.0.1, a forma recomendada é **Configurações → Acesso ao YouTube com cookies → Importar cookies.txt**. O aplicativo valida o formato Netscape/Mozilla, salva o arquivo em `config/cookies.txt` com permissão restrita e configura o caminho global automaticamente.
 
-- `paths.cookiesPath`: padrão global;
-- `cookiesPath` dentro de uma biblioteca: sobrescreve o padrão global.
+Para o YouTube, exporte uma sessão dedicada conforme a orientação atual do yt-dlp: abra uma janela anônima/privada, entre no YouTube, na mesma aba acesse `https://www.youtube.com/robots.txt`, exporte os cookies de `youtube.com` e feche a janela privada sem voltar a usar essa sessão no navegador.
 
-O botão `Testar cookies` realiza uma consulta simulada por `yt-dlp`. Um arquivo antigo pode expirar ou ser rotacionado pelo YouTube; nesse caso, substitua-o por uma exportação nova ou deixe o campo vazio quando o conteúdo for público.
+Bibliotecas ainda podem ter `cookiesPath` próprio. Ao importar um novo arquivo pela interface, o aplicativo informa se existem sobrescritas e oferece usar o novo cookie em todas as bibliotecas.
 
-Nunca armazene o conteúdo dos cookies diretamente no JSON; informe somente o caminho do arquivo e restrinja suas permissões:
+O botão **Testar** faz uma consulta ativa. Se o teste detectar `Signature solving failed` / `n challenge solving failed`, o problema é classificado como JavaScript/EJS em vez de chamar o cookie de inválido.
 
-```bash
-chmod 600 /caminho/cookies.txt
-```
+Para instalações que preferem um arquivo externo, `paths.cookiesPath` continua disponível em **yt-dlp avançado**. Nunca armazene o conteúdo dos cookies dentro do JSON de configuração.
+
+## JavaScript / EJS do yt-dlp
+
+O YouTube atual exige um runtime JavaScript e os scripts de desafio EJS. Deno é o runtime recomendado. A v5.0.1 não força mais `/usr/local/bin/deno` quando esse caminho não existe; nesse caso o yt-dlp procura `deno` pelo `PATH` do processo. Com Deno, a aplicação permite os dois canais oficiais de componentes EJS (`ejs:github` e `ejs:npm`) como fallback entre si.
+
+Em **Configurações → yt-dlp avançado**, use **Verificar ambiente yt-dlp** para conferir a versão do yt-dlp, o runtime efetivamente encontrado e os componentes EJS habilitados.
 
 ## YouTube Data API
 

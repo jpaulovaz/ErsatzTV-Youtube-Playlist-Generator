@@ -31,3 +31,7 @@ npm-debug.log*
 
 # Credenciais OAuth da conta YouTube
 /config/youtube-account.json
+
+# Cookies importados pela interface
+/config/cookies.txt
+/config/cookies.txt.tmp-*

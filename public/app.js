@@ -11,6 +11,10 @@ let activeView = 'overview';
 let ersatzTvCatalog = { channels: [], smartCollections: [], smartCollectionSelections: {}, channelsAvailable: false, smartCollectionsAvailable: false };
 let ersatzTvVersionTimer = null;
 let ersatzTvVersionRequest = 0;
+let activityServerItems = [];
+const activityLocalItems = new Map();
+let activityDockDismissedId = '';
+let activitySequence = 0;
 const DOWNLOAD_PAGE_SIZE = 100;
 const LIBRARY_CONTENT_PAGE_SIZE = 60;
 const ERSATZTV_VERSION_DEBOUNCE_MS = 650;
@@ -37,7 +41,7 @@ let libraryContentState = {
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-const APP_VIEWS = new Set(['overview', 'downloads', 'libraries', 'channels', 'youtube-manager', 'scripted-schedules', 'recover-archive', 'subtitle-tools', 'help', 'settings', 'logs']);
+const APP_VIEWS = new Set(['overview', 'downloads', 'libraries', 'channels', 'youtube-manager', 'scripted-schedules', 'recover-archive', 'subtitle-tools', 'help', 'settings', 'activity', 'logs']);
 const MOBILE_NAV_BREAKPOINT = 760;
 const MOBILE_NAV_IDLE_MS = 3600;
 const MOBILE_NAV_SCROLL_THRESHOLD = 8;
@@ -208,6 +212,8 @@ async function goToViewHome(view) {
     $$('.settings-group-label').forEach((item) => item.classList.remove('settings-filter-hidden'));
     updateSettingsOverview();
     updateSettingsAccordionToggle();
+  } else if (nextView === 'activity') {
+    await refreshActivity();
   } else if (nextView === 'logs') {
     await refreshLogs();
   }
@@ -304,6 +310,189 @@ function showToast(message, error = false, options = {}) {
     toastTimer = setTimeout(() => toast.classList.add('hidden'), Math.max(1500, Number(settings.durationMs) || 5500));
   }
 }
+
+function activityStatusLabel(status) {
+  const labels = {
+    running: 'Em andamento', queued: 'Aguardando', paused: 'Pausada', completed: 'Concluída',
+    failed: 'Precisa de atenção', cancelled: 'Cancelada'
+  };
+  return labels[String(status || '').toLowerCase()] || 'Atividade';
+}
+
+function activityKindLabel(kind) {
+  const labels = {
+    download: 'Download', discovery: 'Biblioteca', translation: 'Tradução', 'youtube-playlist': 'YouTube',
+    'subtitle-scan': 'Legendas', 'subtitle-extract': 'Legendas', 'subtitle-ocr-pgs': 'Legendas', 'subtitle-translate': 'Legendas', 'subtitle-remux': 'Legendas', extract: 'Legendas', 'ocr-pgs': 'Legendas', translate: 'Legendas', remux: 'Mídia',
+    'bazarr-download': 'Legendas', 'bazarr-sync': 'Legendas', waveform: 'Áudio', spectrogram: 'Áudio', preview: 'Reprodução'
+  };
+  return labels[String(kind || '').toLowerCase()] || 'Sistema';
+}
+
+function normalizeActivityItem(item, local = false) {
+  const progress = Number(item?.progress);
+  return {
+    ...item,
+    id: String(item?.id || `activity-${Date.now()}-${++activitySequence}`),
+    kind: String(item?.kind || item?.key || 'system'),
+    title: String(item?.title || 'Atividade'),
+    detail: String(item?.detail || item?.error || ''),
+    status: String(item?.status || 'running').toLowerCase(),
+    progress: Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : null,
+    createdAt: item?.createdAt || new Date().toISOString(),
+    updatedAt: item?.updatedAt || item?.createdAt || new Date().toISOString(),
+    finishedAt: item?.finishedAt || null,
+    local
+  };
+}
+
+function activityTimestamp(item) {
+  const value = Date.parse(item?.updatedAt || item?.finishedAt || item?.createdAt || '') || 0;
+  return value;
+}
+
+function mergedActivityItems() {
+  const hiddenBefore = Number(localStorage.getItem('ersatztv_activity_hidden_before') || 0);
+  const byId = new Map();
+  for (const item of activityServerItems || []) byId.set(String(item.id), normalizeActivityItem(item));
+  for (const item of activityLocalItems.values()) byId.set(String(item.id), normalizeActivityItem(item, true));
+  return [...byId.values()]
+    .filter((item) => ['running', 'queued', 'paused'].includes(item.status) || activityTimestamp(item) > hiddenBefore)
+    .sort((a, b) => activityTimestamp(b) - activityTimestamp(a));
+}
+
+function activityProgressHtml(item) {
+  if (item.progress != null) {
+    return `<div class="activity-row-progress"><span style="width:${Math.round(item.progress)}%"></span></div>`;
+  }
+  if (['running', 'queued'].includes(item.status)) return '<div class="activity-row-progress indeterminate"><span></span></div>';
+  return '';
+}
+
+function renderActivityDock(items) {
+  const dock = $('#activityDock');
+  if (!dock) return;
+  const now = Date.now();
+  const candidates = items.filter((item) => {
+    if (['running', 'queued', 'paused', 'failed'].includes(item.status)) return true;
+    return item.status === 'completed' && now - activityTimestamp(item) < 8000;
+  });
+  const item = candidates[0] || null;
+  if (!item || item.id === activityDockDismissedId) {
+    dock.classList.add('hidden');
+    return;
+  }
+  dock.dataset.activityId = item.id;
+  dock.classList.toggle('active', ['running', 'queued'].includes(item.status));
+  $('#activityDockTitle').textContent = item.title;
+  $('#activityDockStatus').textContent = activityStatusLabel(item.status);
+  $('#activityDockStatus').className = `badge ${item.status === 'failed' ? 'danger' : item.status === 'completed' ? 'ok' : item.status === 'queued' ? 'warn' : 'info'}`;
+  $('#activityDockDetail').textContent = item.detail || activityKindLabel(item.kind);
+  const progress = $('#activityDockProgress');
+  const progressBar = progress?.querySelector('span');
+  const percent = $('#activityDockPercent');
+  const hasPercent = item.progress != null;
+  progress?.classList.toggle('hidden', !hasPercent && !['running', 'queued'].includes(item.status));
+  progress?.classList.toggle('indeterminate', !hasPercent && ['running', 'queued'].includes(item.status));
+  if (progressBar && hasPercent) progressBar.style.width = `${Math.round(item.progress)}%`;
+  else if (progressBar) progressBar.style.removeProperty('width');
+  if (percent) percent.textContent = hasPercent ? `${Math.round(item.progress)}%` : '';
+  const icon = $('#activityDockIcon');
+  if (icon) icon.textContent = item.status === 'completed' ? '✓' : item.status === 'failed' ? '!' : item.status === 'queued' ? '…' : '◌';
+  const dismiss = $('#activityDockDismiss');
+  if (dismiss) dismiss.classList.toggle('hidden', ['running', 'queued'].includes(item.status));
+  dock.classList.remove('hidden');
+}
+
+function renderActivity() {
+  const items = mergedActivityItems();
+  const counts = { running: 0, queued: 0, completed: 0, failed: 0 };
+  for (const item of items) {
+    if (item.status === 'running') counts.running += 1;
+    else if (['queued', 'paused'].includes(item.status)) counts.queued += 1;
+    else if (item.status === 'completed') counts.completed += 1;
+    else if (item.status === 'failed') counts.failed += 1;
+  }
+  if ($('#activityRunningCount')) $('#activityRunningCount').textContent = counts.running;
+  if ($('#activityQueuedCount')) $('#activityQueuedCount').textContent = counts.queued;
+  if ($('#activityCompletedCount')) $('#activityCompletedCount').textContent = counts.completed;
+  if ($('#activityFailedCount')) $('#activityFailedCount').textContent = counts.failed;
+  const badge = $('#navActivityBadge');
+  const attention = counts.running + counts.queued + counts.failed;
+  if (badge) { badge.textContent = attention || ''; badge.classList.toggle('hidden', attention === 0); }
+
+  const list = $('#activityList');
+  if (list) {
+    if (!items.length) {
+      list.innerHTML = '<div class="empty-state"><strong>Nenhuma atividade recente</strong><span>Quando o aplicativo iniciar uma tarefa, ela aparecerá aqui.</span></div>';
+    } else {
+      list.innerHTML = items.map((item) => {
+        const statusClass = item.status === 'failed' ? 'danger' : item.status === 'completed' ? 'ok' : item.status === 'queued' ? 'warn' : 'info';
+        const when = item.updatedAt || item.createdAt;
+        return `<article class="activity-row ${escapeHtml(item.status)}">
+          <div class="activity-row-icon" aria-hidden="true">${item.status === 'completed' ? '✓' : item.status === 'failed' ? '!' : item.status === 'queued' ? '…' : '◌'}</div>
+          <div class="activity-row-copy"><div class="activity-row-title"><strong>${escapeHtml(item.title)}</strong><span class="badge ${statusClass}">${escapeHtml(activityStatusLabel(item.status))}</span></div><small>${escapeHtml(activityKindLabel(item.kind))}${item.detail ? ` · ${escapeHtml(item.detail)}` : ''}</small><time>${escapeHtml(when ? formatDate(when) : '')}</time>${activityProgressHtml(item)}</div>
+          ${item.progress != null ? `<strong class="activity-row-percent">${Math.round(item.progress)}%</strong>` : ''}
+        </article>`;
+      }).join('');
+    }
+  }
+  renderActivityDock(items);
+}
+
+async function refreshActivity() {
+  try {
+    const result = await api('/api/activity?limit=100');
+    activityServerItems = Array.isArray(result.items) ? result.items : [];
+    renderActivity();
+  } catch (error) {
+    if (activeView === 'activity') showToast(`Não foi possível atualizar Atividade: ${error.message}`, true);
+  }
+}
+
+function startLocalActivity(options = {}) {
+  const id = String(options.id || `local:${String(options.key || 'task')}:${Date.now()}:${++activitySequence}`);
+  activityLocalItems.set(id, normalizeActivityItem({
+    id,
+    key: options.key,
+    kind: options.kind || options.key || 'system',
+    title: options.title || 'Processando',
+    detail: options.detail || '',
+    status: 'running',
+    progress: options.progress,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  }, true));
+  activityDockDismissedId = '';
+  renderActivity();
+  return id;
+}
+
+function updateLocalActivity(id, patch = {}) {
+  if (!id || !activityLocalItems.has(String(id))) return;
+  const current = activityLocalItems.get(String(id));
+  activityLocalItems.set(String(id), normalizeActivityItem({ ...current, ...patch, id: String(id), updatedAt: new Date().toISOString() }, true));
+  renderActivity();
+}
+
+function finishLocalActivity(id, options = {}) {
+  if (!id || !activityLocalItems.has(String(id))) return;
+  const status = options.status || 'completed';
+  updateLocalActivity(String(id), { ...options, status, progress: options.progress ?? (status === 'completed' ? 100 : null), finishedAt: new Date().toISOString() });
+  if (status === 'completed') {
+    window.setTimeout(() => {
+      const item = activityLocalItems.get(String(id));
+      if (item && item.status === 'completed') { activityLocalItems.delete(String(id)); renderActivity(); }
+    }, 12000);
+  }
+}
+
+window.ActivityUI = {
+  startLocal: startLocalActivity,
+  updateLocal: updateLocalActivity,
+  finishLocal: finishLocalActivity,
+  refresh: refreshActivity,
+  render: renderActivity
+};
 
 function showAppDialog(options = {}) {
   const dialog = $('#appDialog');
@@ -1254,6 +1443,70 @@ async function saveConfigObject(nextConfig, message = '') {
   return result.config;
 }
 
+async function refreshYoutubeCookieStatus() {
+  const manager = document.querySelector('.youtube-cookie-manager');
+  const label = $('#youtubeCookiesStatus');
+  const removeBtn = $('#removeYoutubeCookiesBtn');
+  if (!manager || !label) return;
+  try {
+    const response = await api('/api/youtube-cookies');
+    const status = response.status || {};
+    const customCount = (config?.playlists || []).filter((item) => String(item?.cookiesPath || '').trim()).length;
+    manager.classList.toggle('is-ok', Boolean(status.exists && status.readable));
+    manager.classList.toggle('is-error', Boolean(status.configured && (!status.exists || !status.readable)));
+    if (status.exists && status.readable) {
+      label.textContent = `cookies.txt pronto · ${formatBytes(status.sizeBytes || 0)}${status.managed ? ' · gerenciado pelo aplicativo' : ' · arquivo externo'}${customCount ? ` · ${customCount} biblioteca(s) usam caminho próprio` : ''}`;
+    } else if (status.configured) {
+      label.textContent = status.error || 'O caminho configurado não pôde ser lido.';
+    } else {
+      label.textContent = 'Nenhum cookies.txt importado. Conteúdo público pode funcionar sem cookies.';
+    }
+    if (removeBtn) removeBtn.disabled = !status.managed;
+  } catch (error) {
+    manager.classList.add('is-error');
+    label.textContent = `Não foi possível verificar os cookies: ${error.message}`;
+  }
+}
+
+async function importYoutubeCookiesFile(file) {
+  if (!file) return;
+  const content = await file.text();
+  const customCount = (config?.playlists || []).filter((item) => String(item?.cookiesPath || '').trim()).length;
+  let clearPlaylistOverrides = false;
+  if (customCount > 0) {
+    const decision = await showAppDialog({
+      eyebrow: 'YouTube',
+      title: 'Onde usar o novo cookies.txt?',
+      message: `${customCount} biblioteca(s) possuem um caminho próprio de cookies. Para evitar que continuem usando um arquivo antigo, você pode usar este novo arquivo em todas.`,
+      confirmLabel: 'Usar em todas',
+      secondaryLabel: 'Somente global'
+    });
+    if (!decision.confirmed && !decision.secondary) return;
+    clearPlaylistOverrides = decision.confirmed;
+  }
+  const response = await api('/api/youtube-cookies/import', {
+    method: 'POST',
+    body: JSON.stringify({ content, clearPlaylistOverrides })
+  });
+  if (response.config) setConfigState(response.config);
+  await refreshYoutubeCookieStatus();
+  showToast(response.warning || `cookies.txt importado com ${response.imported?.cookieCount || 0} cookie(s).`, Boolean(response.warning));
+}
+
+async function removeYoutubeCookies() {
+  const decision = await showAppDialog({
+    eyebrow: 'YouTube',
+    title: 'Remover cookies importados',
+    message: 'O arquivo gerenciado pelo aplicativo será removido. Bibliotecas com caminho próprio não serão alteradas.',
+    danger: true
+  });
+  if (!decision.confirmed) return;
+  const response = await api('/api/youtube-cookies', { method: 'DELETE', body: '{}' });
+  if (response.config) setConfigState(response.config);
+  await refreshYoutubeCookieStatus();
+  showToast('cookies.txt removido.');
+}
+
 function statusLabel(status) {
   const labels = {
     pending: 'Pendente',
@@ -1740,7 +1993,7 @@ async function refreshAll(showErrors = false, options = {}) {
   if (refreshInFlight) return;
   refreshInFlight = true;
   try {
-    const tasks = [refreshStatus(), refreshLogs()];
+    const tasks = [refreshStatus(), refreshLogs(), refreshActivity()];
     if ($('#downloadsAccordion').open || options.forceDownloads) {
       tasks.push(refreshDownloads({ force: true, preserveLoaded: true }));
     }
@@ -1756,6 +2009,7 @@ async function loadInitial() {
   config = await api('/api/config');
   await refreshErsatzTvCatalog({ showErrors: false });
   fillConfigForm();
+  await refreshYoutubeCookieStatus();
   scheduleErsatzTvVersionCheck({ immediate: true });
   renderLibraries();
   updateLibraryFilters();
@@ -1981,6 +2235,49 @@ function bindEvents() {
       const response = await api('/api/tools/subtitles/bazarr/test', { method: 'POST', body: '{}' });
       showToast(`Bazarr conectado${response.result?.version ? ` · ${response.result.version}` : ''}.`);
     } catch (error) { showToast(error.message, true); }
+  });
+  $('#importYoutubeCookiesBtn')?.addEventListener('click', () => $('#youtubeCookiesFile')?.click());
+  $('#youtubeCookiesFile')?.addEventListener('change', async (event) => {
+    const input = event.currentTarget;
+    const file = input.files && input.files[0];
+    try {
+      await importYoutubeCookiesFile(file);
+    } catch (error) {
+      showToast(error.message, true);
+    } finally {
+      input.value = '';
+    }
+  });
+  $('#testYoutubeCookiesBtn')?.addEventListener('click', async () => {
+    try {
+      const response = await api('/api/youtube-cookies/test', { method: 'POST', body: '{}' });
+      const details = response.result || {};
+      const extra = details.status === 'javascript-challenge'
+        ? '\nO problema está no ambiente JavaScript/EJS, não no arquivo de cookies.'
+        : '';
+      showToast(`${details.message || 'Teste concluído.'}${extra}`, !response.ok);
+      await refreshYoutubeCookieStatus();
+    } catch (error) { showToast(error.message, true); }
+  });
+  $('#removeYoutubeCookiesBtn')?.addEventListener('click', () => removeYoutubeCookies().catch((error) => showToast(error.message, true)));
+  $('#testYtDlpEnvironmentBtn')?.addEventListener('click', async () => {
+    const label = $('#ytDlpEnvironmentStatus');
+    try {
+      await saveConfiguration(false);
+      if (label) label.textContent = 'Verificando...';
+      const response = await api('/api/yt-dlp/diagnostics', { method: 'POST', body: '{}' });
+      const result = response.result || {};
+      const parts = [
+        result.ytDlp?.ok ? `yt-dlp ${result.ytDlp.version || 'OK'}` : 'yt-dlp indisponível',
+        result.runtime?.ok ? `${result.runtime.name || 'runtime'} ${result.runtime.version || 'OK'}` : `${result.runtime?.name || 'runtime'} indisponível`,
+        result.ejs?.ok ? `EJS ${result.ejs.components.join(' + ')}` : 'EJS desativado'
+      ];
+      if (label) label.textContent = parts.join(' · ');
+      showToast(parts.join('\n'), !response.ok);
+    } catch (error) {
+      if (label) label.textContent = error.message;
+      showToast(error.message, true);
+    }
   });
   for (const field of [
     $('#configForm [name="ersatztv.url"]'),
@@ -2240,6 +2537,21 @@ function bindEvents() {
   $('#clearQueueBtn').addEventListener('click', openClearQueueDialog);
   $('#confirmClearQueueBtn').addEventListener('click', () => clearQueue().catch((error) => showToast(error.message, true)));
   $('#logoutBtn').addEventListener('click', () => logout().catch(() => window.location.replace('/login')));
+
+  $('#activityRefreshBtn')?.addEventListener('click', () => refreshActivity());
+  $('#activityClearFinishedBtn')?.addEventListener('click', () => {
+    localStorage.setItem('ersatztv_activity_hidden_before', String(Date.now()));
+    for (const [id, item] of activityLocalItems) {
+      if (!['running', 'queued', 'paused'].includes(item.status)) activityLocalItems.delete(id);
+    }
+    renderActivity();
+  });
+  $('#activityDockOpen')?.addEventListener('click', () => goToViewHome('activity').catch((error) => showToast(error.message, true)));
+  $('#activityDockDismiss')?.addEventListener('click', () => {
+    const dock = $('#activityDock');
+    activityDockDismissedId = dock?.dataset.activityId || '';
+    dock?.classList.add('hidden');
+  });
 
   $('#clearLogsBtn').addEventListener('click', async () => {
     try {

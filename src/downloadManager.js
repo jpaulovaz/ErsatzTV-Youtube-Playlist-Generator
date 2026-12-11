@@ -56,7 +56,7 @@ const {
 const { sweepExpiredQuarantine } = require('./orphans/orphanMaintenance');
 const { fetchReleaseMetadataForItems } = require('./discovery/releaseMetadataService');
 const { getUrls } = require('./discovery/youtubeSourceProvider');
-const { buildYtDlpCommonArgs } = require('./ytDlpUtils');
+const { buildYtDlpCommonArgs, classifyYtDlpEnvironmentError } = require('./ytDlpUtils');
 const { registerManagedDownload } = require('./subtitleManager/subtitleManagerService');
 const {
   getEffectiveMaxHeight,
@@ -1316,12 +1316,21 @@ class DownloadManager {
     const delays = this.config.downloads.retryDelaysMinutes || [1, 5, 15];
     const maxAttempts = delays.length + 1;
     const shortMessage = String(message || 'Falha desconhecida').slice(-24000);
-    item.lastError = shortMessage;
+    const environmentError = classifyYtDlpEnvironmentError(shortMessage);
+    item.lastError = environmentError ? `${environmentError.message}\n\n${shortMessage}`.slice(-24000) : shortMessage;
     item.phase = null;
     item.updatedAt = nowIso();
     item.progress = { ...item.progress, speedBytesPerSecond: null, etaSeconds: null };
 
-    if (item.sourceActive === false || item.orphaned) {
+    if (environmentError) {
+      item.status = 'failed';
+      item.failedAt = item.updatedAt;
+      item.nextAttemptAt = null;
+      await logger.error(`Download interrompido por problema no ambiente yt-dlp/EJS: ${item.title} (${item.videoId}).`, {
+        code: environmentError.code,
+        error: shortMessage.slice(-2000)
+      });
+    } else if (item.sourceActive === false || item.orphaned) {
       item.status = 'orphaned';
       item.nextAttemptAt = null;
     } else if (item.attempts < maxAttempts) {

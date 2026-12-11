@@ -6,6 +6,7 @@ const { ROOT_DIR, loadConfig, saveConfig } = require('./config');
 const {
   runSync,
   testYouTubeApi,
+  testDestinationCookies,
   getAllPlaylistHealth,
   getState
 } = require('./syncService');
@@ -23,10 +24,13 @@ const { handleScriptedScheduleRoutes } = require('./routes/scriptedScheduleRoute
 const { handleGlobalSubtitleTranslationRoutes } = require('./routes/subtitleTranslationRoutes');
 const { handleYouTubeManagerRoutes } = require('./routes/youtubeManagerRoutes');
 const { handleSubtitleWorkspaceRoutes } = require('./routes/subtitleWorkspaceRoutes');
+const subtitleWorkspaceService = require('./tools/subtitleWorkspaceService');
 const translationQueue = require('./subtitleTranslation/translationQueue');
 const youtubePlaylistQueue = require('./youtubeManager/playlistQueue');
 const auth = require('./auth');
 const logger = require('./logger');
+const { importManagedCookies, inspectCookiePath, removeManagedCookies, MANAGED_COOKIE_PATH } = require('./youtubeCookieService');
+const { diagnoseYtDlpEnvironment } = require('./ytDlpDiagnostics');
 
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const PACKAGE_PATH = path.join(ROOT_DIR, 'package.json');
@@ -246,6 +250,178 @@ async function handleApi(req, res, url) {
   }
   if (url.pathname.startsWith('/api/tools/subtitles')) {
     if (await handleSubtitleWorkspaceRoutes(req, res, url, routeDeps)) return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/activity') {
+    const limit = Math.max(10, Math.min(200, Number(url.searchParams.get('limit')) || 80));
+    const items = [];
+    const now = new Date().toISOString();
+    const normalizeStatus = (value) => {
+      const key = String(value || '').toLowerCase();
+      if (['downloading', 'running'].includes(key)) return 'running';
+      if (['pending', 'queued', 'paused'].includes(key)) return key === 'paused' ? 'paused' : 'queued';
+      if (['completed', 'complete', 'done'].includes(key)) return 'completed';
+      if (['failed', 'error'].includes(key)) return 'failed';
+      if (['cancelled', 'canceled'].includes(key)) return 'cancelled';
+      return key || 'completed';
+    };
+    const downloads = downloadManager.getItemsPage({ limit: 60, offset: 0 }).items || [];
+    for (const item of downloads) {
+      const status = normalizeStatus(item.status);
+      if (!['running', 'queued', 'failed', 'cancelled', 'completed'].includes(status)) continue;
+      const progress = Number(item.progress?.percent);
+      items.push({
+        id: `download:${item.id}`,
+        kind: 'download',
+        title: item.title || item.videoTitle || item.id || 'Download',
+        detail: status === 'running' ? (item.progress?.etaSeconds != null ? `Baixando · ${Math.max(0, Math.round(Number(item.progress.etaSeconds)))}s restantes` : 'Baixando vídeo') : status === 'queued' ? 'Aguardando na fila' : status === 'failed' ? (item.error || item.lastError || 'Falha no download') : status === 'cancelled' ? 'Download cancelado' : 'Download concluído',
+        status,
+        progress: Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : (status === 'completed' ? 100 : null),
+        createdAt: item.createdAt || item.discoveredAt || item.updatedAt || null,
+        updatedAt: item.updatedAt || item.completedAt || item.failedAt || item.createdAt || null,
+        finishedAt: item.completedAt || item.failedAt || null,
+        error: status === 'failed' ? (item.error || item.lastError || null) : null,
+        context: { library: item.libraryName || item.libraryFolder || '' }
+      });
+    }
+    const discovery = getState();
+    if (discovery.running || discovery.startedAt || discovery.finishedAt) {
+      items.push({
+        id: `discovery:${discovery.startedAt || discovery.finishedAt || 'latest'}`,
+        kind: 'discovery',
+        title: 'Buscando novidades',
+        detail: discovery.currentStep && discovery.currentStep !== 'idle' ? String(discovery.currentStep) : (discovery.lastError ? String(discovery.lastError) : 'Verificação das fontes concluída'),
+        status: discovery.running ? 'running' : (discovery.lastError ? 'failed' : 'completed'),
+        progress: null,
+        createdAt: discovery.startedAt || discovery.finishedAt || now,
+        updatedAt: discovery.finishedAt || now,
+        finishedAt: discovery.finishedAt || null,
+        error: discovery.lastError || null
+      });
+    }
+    const translation = await translationQueue.getStatus();
+    for (const job of translation.jobs || []) {
+      const counts = job.counts || {};
+      const total = Object.values(counts).reduce((sum, value) => sum + (Number(value) || 0), 0);
+      const done = (Number(counts.completed) || 0) + (Number(counts.failed) || 0) + (Number(counts.skipped) || 0) + (Number(counts.cancelled) || 0);
+      const status = normalizeStatus(job.status);
+      items.push({
+        id: `translation:${job.id}`,
+        kind: 'translation',
+        title: `Traduzindo legendas · ${job.destinationName || 'Biblioteca'}`,
+        detail: job.currentItem?.title || (status === 'completed' ? 'Tradução concluída' : status === 'failed' ? 'Tradução concluída com falhas' : 'Processando fila de tradução'),
+        status,
+        progress: total > 0 ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : null,
+        createdAt: job.createdAt || null,
+        updatedAt: job.completedAt || job.startedAt || job.createdAt || null,
+        finishedAt: job.completedAt || null,
+        error: job.failures?.[0]?.error || null
+      });
+    }
+    const playlistStatus = await youtubePlaylistQueue.getStatus().catch(() => null);
+    for (const job of playlistStatus?.jobs || []) {
+      const counts = job.counts || {};
+      const total = (job.items || []).length || Object.values(counts).reduce((sum, value) => sum + (Number(value) || 0), 0);
+      const done = (Number(counts.completed) || 0) + (Number(counts.failed) || 0) + (Number(counts.skipped) || 0) + (Number(counts.cancelled) || 0);
+      const status = normalizeStatus(job.status);
+      items.push({
+        id: `youtube-playlist:${job.id}`,
+        kind: 'youtube-playlist',
+        title: `Atualizando playlist · ${job.playlistTitle || job.playlistId || 'YouTube'}`,
+        detail: status === 'running' ? 'Adicionando vídeos à playlist' : status === 'queued' ? 'Aguardando processamento' : status === 'failed' ? (job.lastError || 'Falha ao atualizar playlist') : 'Playlist atualizada',
+        status,
+        progress: total > 0 ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : null,
+        createdAt: job.createdAt || null,
+        updatedAt: job.updatedAt || job.completedAt || job.createdAt || null,
+        finishedAt: job.completedAt || null,
+        error: status === 'failed' ? (job.lastError || null) : null
+      });
+    }
+    items.push(...await subtitleWorkspaceService.listActivities(limit));
+    items.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    sendJson(res, 200, { ok: true, items: items.slice(0, limit), now });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/yt-dlp/diagnostics') {
+    const result = await diagnoseYtDlpEnvironment(await loadConfig());
+    sendJson(res, 200, { ok: result.ok, result });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/youtube-cookies') {
+    const config = await loadConfig();
+    const status = await inspectCookiePath(config.paths && config.paths.cookiesPath);
+    sendJson(res, 200, { ok: true, status, managedPath: MANAGED_COOKIE_PATH });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/youtube-cookies/test') {
+    const config = await loadConfig();
+    const playlist = (config.playlists || []).find((item) => item && item.enabled !== false && Array.isArray(item.urls) && item.urls.length > 0);
+    if (!playlist) {
+      sendJson(res, 400, { ok: false, error: 'Configure ao menos uma biblioteca com fonte do YouTube para executar o teste ativo.' });
+      return;
+    }
+    const probeDestination = {
+      ...playlist,
+      cookiesPath: String(config.paths?.cookiesPath || '').trim()
+    };
+    const result = await testDestinationCookies(config, probeDestination);
+    sendJson(res, 200, { ok: result.ok, result });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/youtube-cookies/import') {
+    const payload = await readJson(req);
+    const imported = await importManagedCookies(payload.content);
+    const currentConfig = await loadConfig();
+    const nextConfig = JSON.parse(JSON.stringify(currentConfig));
+    nextConfig.paths = nextConfig.paths || {};
+    nextConfig.paths.cookiesPath = imported.path;
+    if (payload.clearPlaylistOverrides === true && Array.isArray(nextConfig.playlists)) {
+      nextConfig.playlists = nextConfig.playlists.map((playlist) => ({ ...playlist, cookiesPath: '' }));
+    }
+    const config = await saveConfig(nextConfig);
+    downloadManager.configure(config);
+    await logger.info('Novo cookies.txt do YouTube importado pela interface.', {
+      sizeBytes: imported.sizeBytes,
+      cookieCount: imported.cookieCount,
+      youtubeRelated: imported.youtubeRelated
+    });
+    const clientConfig = JSON.parse(JSON.stringify(config));
+    if (clientConfig.bazarr) {
+      clientConfig.bazarr.apiKeyConfigured = Boolean(config.bazarr.apiKey);
+      clientConfig.bazarr.apiKey = '';
+    }
+    sendJson(res, 200, {
+      ok: true,
+      imported: { ...imported, path: imported.path },
+      warning: imported.youtubeRelated ? null : 'O arquivo foi aceito, mas nao encontrei dominios do YouTube/Google.',
+      config: clientConfig
+    });
+    return;
+  }
+
+  if (req.method === 'DELETE' && url.pathname === '/api/youtube-cookies') {
+    const currentConfig = await loadConfig();
+    const wasManaged = path.resolve(String(currentConfig.paths?.cookiesPath || '')) === path.resolve(MANAGED_COOKIE_PATH);
+    await removeManagedCookies();
+    let config = currentConfig;
+    if (wasManaged) {
+      const nextConfig = JSON.parse(JSON.stringify(currentConfig));
+      nextConfig.paths.cookiesPath = '';
+      config = await saveConfig(nextConfig);
+      downloadManager.configure(config);
+    }
+    await logger.info('cookies.txt gerenciado removido pela interface.');
+    const clientConfig = JSON.parse(JSON.stringify(config));
+    if (clientConfig.bazarr) {
+      clientConfig.bazarr.apiKeyConfigured = Boolean(config.bazarr.apiKey);
+      clientConfig.bazarr.apiKey = '';
+    }
+    sendJson(res, 200, { ok: true, config: clientConfig });
+    return;
   }
 
   if (req.method === 'GET' && url.pathname === '/api/config') {
